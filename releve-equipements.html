@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relevé Équipements — Terrain</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#1c2430;
+    --paper:#f7f8fa;
+    --panel:#ffffff;
+    --line:#dfe3e8;
+    --muted:#6b7482;
+    --accent:#1f6f5c;
+    --accent-ink:#ffffff;
+    --warn:#b5482a;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:var(--sans); background:var(--paper); color:var(--ink);
+    padding-bottom:64px;
+  }
+  header{
+    background:var(--ink); color:#fff; padding:20px 16px 24px;
+  }
+  header h1{margin:0 0 4px; font-size:1.25rem; letter-spacing:.01em;}
+  header p{margin:0; color:#aeb7c4; font-size:.85rem;}
+  .stats{display:flex; gap:16px; margin-top:14px; font-family:var(--mono); font-size:.8rem;}
+  .stats span b{display:block; font-size:1.3rem; font-family:var(--sans); font-weight:700;}
+
+  main{max-width:640px; margin:-16px auto 0; padding:0 12px;}
+
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:16px; margin-bottom:14px; box-shadow:0 1px 2px rgba(20,20,30,.04);
+  }
+  .card h2{font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 12px;}
+
+  label{display:block; font-size:.78rem; color:var(--muted); margin:10px 0 4px;}
+  label:first-of-type{margin-top:0;}
+  input, select, textarea{
+    width:100%; padding:10px 11px; border:1px solid var(--line); border-radius:7px;
+    font-size:.95rem; font-family:var(--sans); background:#fff; color:var(--ink);
+  }
+  input:focus, select:focus, textarea:focus{outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent);}
+  #f_numeroSerie{font-family:var(--mono);}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+
+  button{
+    font-family:var(--sans); font-size:.9rem; font-weight:600; border-radius:7px;
+    border:1px solid var(--line); padding:11px 14px; cursor:pointer; background:#fff; color:var(--ink);
+  }
+  button.primary{background:var(--accent); color:var(--accent-ink); border-color:var(--accent); width:100%; margin-top:14px; padding:13px;}
+  button.primary:active{opacity:.85;}
+  button.ghost{background:transparent;}
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;}
+  .toolbar button{flex:1; min-width:120px;}
+
+  table{width:100%; border-collapse:collapse; font-size:.82rem;}
+  th{
+    text-align:left; font-size:.68rem; text-transform:uppercase; letter-spacing:.05em;
+    color:var(--muted); border-bottom:1px solid var(--line); padding:6px 8px; white-space:nowrap;
+  }
+  td{padding:7px 8px; border-bottom:1px solid #edf0f3; vertical-align:top;}
+  td.sn{font-family:var(--mono); font-size:.78rem;}
+  tr.new-poste td{border-top:2px solid var(--ink);}
+  td.poste{font-weight:700;}
+  .del{background:none; border:none; color:var(--warn); font-size:1rem; padding:2px 6px; cursor:pointer;}
+  .empty{color:var(--muted); font-size:.85rem; padding:20px 4px; text-align:center;}
+
+  .toast{
+    position:fixed; bottom:16px; left:50%; transform:translateX(-50%);
+    background:var(--ink); color:#fff; padding:10px 18px; border-radius:20px; font-size:.85rem;
+    opacity:0; pointer-events:none; transition:opacity .2s;
+  }
+  .toast.show{opacity:1;}
+  .hint{font-size:.75rem; color:var(--muted); margin-top:6px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Relevé Équipements — Salle Multimédia</h1>
+  <p>Poste par poste, écran / clavier / souris / terminal</p>
+  <div class="stats">
+    <span><b id="statCount">0</b>équipements</span>
+    <span><b id="statPostes">0</b>postes</span>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <h2>Nouvel équipement</h2>
+    <label for="f_poste">Poste</label>
+    <input id="f_poste" placeholder="Ex : ELEVE 31" autocomplete="off">
+
+    <label for="f_type">Type d'équipement</label>
+    <select id="f_type">
+      <option value="">-- Choisir --</option>
+      <option>Écran</option>
+      <option>Clavier</option>
+      <option>Souris</option>
+      <option>Ncomputing</option>
+      <option>Unité Centrale</option>
+      <option>Régulateur</option>
+      <option>Autre</option>
+    </select>
+
+    <div class="row2">
+      <div>
+        <label for="f_marque">Marque</label>
+        <input id="f_marque" placeholder="Ex : HP" autocomplete="off">
+      </div>
+      <div>
+        <label for="f_modele">Modèle / Nom</label>
+        <input id="f_modele" placeholder="Ex : E190i" autocomplete="off">
+      </div>
+    </div>
+
+    <label for="f_numeroSerie">Numéro de Série (S/N)</label>
+    <input id="f_numeroSerie" placeholder="Ex : CN43521LWS" autocomplete="off">
+
+    <div class="row2">
+      <div>
+        <label for="f_couleur">Couleur</label>
+        <input id="f_couleur" placeholder="Ex : Gris / Noir" autocomplete="off">
+      </div>
+      <div>
+        <label for="f_notes">Notes / État</label>
+        <input id="f_notes" placeholder="Ex : Défectueux" autocomplete="off">
+      </div>
+    </div>
+
+    <button class="primary" id="btnAdd">Ajouter l'équipement</button>
+    <p class="hint">Le champ Poste reste rempli après l'ajout — enchaîne directement le prochain équipement du même poste.</p>
+  </div>
+
+  <div class="card">
+    <h2>Relevé en cours</h2>
+    <div id="tableWrap">
+      <p class="empty">Aucun équipement relevé pour l'instant.</p>
+    </div>
+    <div class="toolbar">
+      <button id="btnExportXlsx">Exporter Excel</button>
+      <button id="btnExportCsv">Exporter CSV</button>
+    </div>
+    <div class="toolbar">
+      <button id="btnSaveJson" class="ghost">Sauvegarder (reprendre plus tard)</button>
+      <button id="btnLoadJsonTrigger" class="ghost">Charger une sauvegarde</button>
+      <input type="file" id="btnLoadJson" accept="application/json" class="hidden" style="display:none;">
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let items = [];
+
+  const $ = id => document.getElementById(id);
+
+  function normalizePoste(v){
+    return v.trim().toUpperCase().replace(/\s+/g, ' ');
+  }
+
+  function showToast(msg){
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(()=> t.classList.remove('show'), 1400);
+  }
+
+  function render(){
+    const wrap = $('tableWrap');
+    if (items.length === 0){
+      wrap.innerHTML = '<p class="empty">Aucun équipement relevé pour l\'instant.</p>';
+    } else {
+      let lastPoste = null;
+      let rows = items.map((it, idx) => {
+        const isNew = it.poste !== lastPoste;
+        lastPoste = it.poste;
+        const posteCell = isNew ? `<td class="poste">${escapeHtml(it.poste)}</td>` : `<td></td>`;
+        return `<tr class="${isNew ? 'new-poste' : ''}">
+          ${posteCell}
+          <td>${escapeHtml(it.type)}</td>
+          <td>${escapeHtml(it.marque)}</td>
+          <td>${escapeHtml(it.modele)}</td>
+          <td class="sn">${escapeHtml(it.numeroSerie)}</td>
+          <td>${escapeHtml(it.couleur)}</td>
+          <td>${escapeHtml(it.notes)}</td>
+          <td><button class="del" data-idx="${idx}" title="Supprimer">✕</button></td>
+        </tr>`;
+      }).join('');
+      wrap.innerHTML = `<div style="overflow-x:auto;"><table>
+        <thead><tr>
+          <th>Poste</th><th>Type</th><th>Marque</th><th>Modèle</th><th>S/N</th><th>Couleur</th><th>Notes</th><th></th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`;
+      wrap.querySelectorAll('.del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          items.splice(Number(btn.dataset.idx), 1);
+          render();
+        });
+      });
+    }
+    $('statCount').textContent = items.length;
+    $('statPostes').textContent = new Set(items.map(i => i.poste)).size;
+  }
+
+  function escapeHtml(s){
+    return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  $('btnAdd').addEventListener('click', () => {
+    const poste = normalizePoste($('f_poste').value);
+    const type = $('f_type').value;
+    if (!poste){ $('f_poste').focus(); showToast('Poste requis'); return; }
+    if (!type){ $('f_type').focus(); showToast('Type requis'); return; }
+
+    items.push({
+      poste,
+      type,
+      marque: $('f_marque').value.trim(),
+      modele: $('f_modele').value.trim(),
+      numeroSerie: $('f_numeroSerie').value.trim(),
+      couleur: $('f_couleur').value.trim(),
+      notes: $('f_notes').value.trim(),
+    });
+
+    // On garde le Poste rempli, on vide le reste pour enchainer vite
+    $('f_type').value = '';
+    $('f_marque').value = '';
+    $('f_modele').value = '';
+    $('f_numeroSerie').value = '';
+    $('f_couleur').value = '';
+    $('f_notes').value = '';
+    $('f_type').focus();
+
+    render();
+    showToast('Ajouté');
+  });
+
+  // Entrée dans le champ N° série = ajout rapide
+  $('f_numeroSerie').addEventListener('keydown', e => {
+    if (e.key === 'Enter'){ e.preventDefault(); $('btnAdd').click(); }
+  });
+
+  function toRows(){
+    return items.map(it => ({
+      'Poste': it.poste,
+      "Type d'Équipement": it.type,
+      'Marque': it.marque,
+      'Modèle / Nom': it.modele,
+      'Numéro de Série (S/N)': it.numeroSerie,
+      'Couleur': it.couleur,
+      'Spécifications / État / Notes': it.notes,
+    }));
+  }
+
+  $('btnExportXlsx').addEventListener('click', () => {
+    if (items.length === 0){ showToast('Rien à exporter'); return; }
+    const ws = XLSX.utils.json_to_sheet(toRows());
+    ws['!cols'] = [{wch:14},{wch:16},{wch:12},{wch:16},{wch:22},{wch:14},{wch:30}];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Relevé');
+    XLSX.writeFile(wb, `releve-equipements-${new Date().toISOString().slice(0,10)}.xlsx`);
+  });
+
+  $('btnExportCsv').addEventListener('click', () => {
+    if (items.length === 0){ showToast('Rien à exporter'); return; }
+    const ws = XLSX.utils.json_to_sheet(toRows());
+    const csv = XLSX.utils.sheet_to_csv(ws);
+    const blob = new Blob(["\uFEFF" + csv], {type:'text/csv;charset=utf-8;'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `releve-equipements-${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  });
+
+  $('btnSaveJson').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(items, null, 2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `releve-equipements-sauvegarde.json`;
+    a.click();
+    showToast('Sauvegarde téléchargée');
+  });
+
+  $('btnLoadJsonTrigger').addEventListener('click', () => $('btnLoadJson').click());
+  $('btnLoadJson').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const loaded = JSON.parse(reader.result);
+        if (Array.isArray(loaded)){
+          items = loaded;
+          render();
+          showToast(`${loaded.length} équipements chargés`);
+        }
+      } catch(err){
+        showToast('Fichier invalide');
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  render();
+</script>
+</body>
+</html>
